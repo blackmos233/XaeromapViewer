@@ -18,7 +18,11 @@ An independent **Offline Minecraft Map Viewer** and **High-Resolution PNG Export
 
 ## Screenshots
 
-> Screenshot Coming Soon — Place UI screenshots in `docs/images/`.
+### Desktop GUI (`XaeromapViewer.exe`)
+![XaeromapViewer GUI](docs/images/GUI.png)
+
+### Exported Lossless Map Sample
+![Exported Lossless PNG Map](docs/images/map.png)
 
 ---
 
