@@ -26,6 +26,7 @@ public:
     void setLayer(const MapLayerInfo* layer);
     void setRenderOptions(const RenderOptions& opts);
     void setSelectionBounds(const ExportBounds& bounds);
+    void setEnglish(bool english);
     void resetView();
 
 signals:
@@ -73,6 +74,7 @@ private:
     QPoint lastMousePos_;
     QPointF selectStartWorld_;
     bool hasSelection_ = false;
+    bool isEnglish_ = false;
     ExportBounds selection_{};
 };
 

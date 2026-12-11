@@ -1,5 +1,7 @@
 # XaeromapViewer
 
+**English** | [中文](README.zh-CN.md)
+
 [![GitHub Release](https://img.shields.io/github/v/release/blackmos233/XaeromapViewer)](https://github.com/blackmos233/XaeromapViewer/releases)
 [![Windows Manual Build](https://github.com/blackmos233/XaeromapViewer/actions/workflows/build.yml/badge.svg)](https://github.com/blackmos233/XaeromapViewer/actions/workflows/build.yml)
 [![License](https://img.shields.io/badge/License-Apache%202.0%20%2B%20Commons%20Clause-blue.svg)](LICENSE)
@@ -158,21 +160,3 @@ Third-party libraries and reference notices are documented in [LICENSES/](LICENS
 ## Contributing
 
 Issues, bug reports, and pull requests are welcome via GitHub Issues and Pull Requests.
-
----
-
-## 中文说明
-
-**XaeromapViewer** 是一款无需启动 Minecraft 客户端或 Java 环境的离线 **Xaero's World Map** 地图浏览器与全分辨率 PNG 导出工具（Windows x64）。
-
-### 主要特性
-- 直接解析 Xaero 地图 `region.xaero`（Format `6.8`）区域 `.zip` 文件，支持多人服务器世界、下界/末地/模组维度与洞穴图层。
-- 精确处理负坐标向下取整与跨区域无缝拼接。
-- 支持 `1x`（1 方块 = 1 像素）及 `4x / 8x / 16x`（1:1 原版 `16×16` 方块贴图）无损 PNG 导出。
-- 内置版本化磁盘缓存、内存 LRU 缓存、分块导出与低内存逐行流式分块拼接功能（拼接 GB 级大图仅占用约 20–30 MB 内存）。
-
-### 快速使用
-1. 前往 [Releases](https://github.com/blackmos233/XaeromapViewer/releases) 下载 `XaeromapViewer-windows-x64.zip` 并解压。
-2. 运行 `XaeromapViewer.exe`。
-3. 点击 **打开地图目录...** 选择 `.minecraft/xaero/world-map/`（或具体服务器/维度目录）。
-4. 拖动浏览、滚轮缩放、`Shift + 左键` 框选导出区域，选择 **单张完整 PNG** 或 **多张分块 PNG**（可勾选自动流式拼接）即可导出。

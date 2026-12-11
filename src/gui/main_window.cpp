@@ -2,7 +2,6 @@
 
 #include <QFileDialog>
 #include <QFormLayout>
-#include <QGroupBox>
 #include <QHBoxLayout>
 #include <QMessageBox>
 #include <QSplitter>
@@ -17,9 +16,9 @@
 namespace xaero_viewer {
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
-    setWindowTitle("Xaero 离线地图浏览器");
-    resize(1280, 820);
+    resize(1320, 840);
     setupUi();
+    retranslateUi();
 
     if (std::filesystem::exists("xaero/world-map")) {
         openDirectory("xaero/world-map");
@@ -33,33 +32,39 @@ MainWindow::~MainWindow() {
     }
 }
 
+QString MainWindow::trText(const char* zh, const char* en) const {
+    return isEnglish_ ? QString::fromUtf8(en) : QString::fromUtf8(zh);
+}
+
 void MainWindow::setupUi() {
-    auto* toolbar = addToolBar("主工具栏");
+    auto* toolbar = addToolBar("Main");
     toolbar->setMovable(false);
 
-    auto* btnOpen = new QPushButton("打开地图目录...", this);
-    connect(btnOpen, &QPushButton::clicked, this, &MainWindow::onOpenFolder);
-    toolbar->addWidget(btnOpen);
+    btnOpen_ = new QPushButton(this);
+    connect(btnOpen_, &QPushButton::clicked, this, &MainWindow::onOpenFolder);
+    toolbar->addWidget(btnOpen_);
 
     toolbar->addSeparator();
-    toolbar->addWidget(new QLabel(" 服务器/世界: ", this));
+    lblWorld_ = new QLabel(this);
+    toolbar->addWidget(lblWorld_);
     serverCombo_ = new QComboBox(this);
     serverCombo_->setMinimumWidth(190);
     connect(serverCombo_, &QComboBox::currentIndexChanged, this, &MainWindow::onServerChanged);
     toolbar->addWidget(serverCombo_);
 
-    toolbar->addWidget(new QLabel(" 维度/图层: ", this));
+    lblLayer_ = new QLabel(this);
+    toolbar->addWidget(lblLayer_);
     layerCombo_ = new QComboBox(this);
     layerCombo_->setMinimumWidth(220);
     connect(layerCombo_, &QComboBox::currentIndexChanged, this, &MainWindow::onLayerChanged);
     toolbar->addWidget(layerCombo_);
 
     toolbar->addSeparator();
-    chkHeight_ = new QCheckBox("高度阴影", this);
+    chkHeight_ = new QCheckBox(this);
     chkHeight_->setChecked(true);
-    chkLight_ = new QCheckBox("光照效果", this);
+    chkLight_ = new QCheckBox(this);
     chkLight_->setChecked(true);
-    chkOverlay_ = new QCheckBox("水体覆盖层", this);
+    chkOverlay_ = new QCheckBox(this);
     chkOverlay_->setChecked(true);
     connect(chkHeight_, &QCheckBox::toggled, this, &MainWindow::onRenderOptionsChanged);
     connect(chkLight_, &QCheckBox::toggled, this, &MainWindow::onRenderOptionsChanged);
@@ -69,32 +74,41 @@ void MainWindow::setupUi() {
     toolbar->addWidget(chkOverlay_);
 
     toolbar->addSeparator();
-    auto* btnReset = new QPushButton("重置视角", this);
-    toolbar->addWidget(btnReset);
+    btnReset_ = new QPushButton(this);
+    toolbar->addWidget(btnReset_);
+
+    toolbar->addSeparator();
+    lblLang_ = new QLabel(this);
+    toolbar->addWidget(lblLang_);
+    langCombo_ = new QComboBox(this);
+    langCombo_->addItem("简体中文", false);
+    langCombo_->addItem("English", true);
+    connect(langCombo_, &QComboBox::currentIndexChanged, this, &MainWindow::onLanguageChanged);
+    toolbar->addWidget(langCombo_);
 
     auto* splitter = new QSplitter(Qt::Horizontal, this);
     setCentralWidget(splitter);
 
     auto* sideWidget = new QWidget(this);
-    sideWidget->setMinimumWidth(290);
-    sideWidget->setMaximumWidth(360);
+    sideWidget->setMinimumWidth(300);
+    sideWidget->setMaximumWidth(370);
     auto* sideLayout = new QVBoxLayout(sideWidget);
     sideLayout->setContentsMargins(10, 10, 10, 10);
     sideLayout->setSpacing(10);
 
     // 地图统计
-    auto* statsGroup = new QGroupBox("地图统计信息", sideWidget);
-    auto* statsLay = new QVBoxLayout(statsGroup);
-    lblStats_ = new QLabel("尚未加载地图。", statsGroup);
+    statsGroup_ = new QGroupBox(sideWidget);
+    auto* statsLay = new QVBoxLayout(statsGroup_);
+    lblStats_ = new QLabel(statsGroup_);
     lblStats_->setWordWrap(true);
     statsLay->addWidget(lblStats_);
-    sideLayout->addWidget(statsGroup);
+    sideLayout->addWidget(statsGroup_);
 
     // 选区坐标
-    auto* selGroup = new QGroupBox("导出区域 (按住 Shift+左键框选)", sideWidget);
-    auto* selForm = new QFormLayout(selGroup);
-    auto makeSpin = [selGroup]() {
-        auto* s = new QSpinBox(selGroup);
+    selGroup_ = new QGroupBox(sideWidget);
+    auto* selForm = new QFormLayout(selGroup_);
+    auto makeSpin = [this]() {
+        auto* s = new QSpinBox(selGroup_);
         s->setRange(-30000000, 30000000);
         return s;
     };
@@ -107,55 +121,62 @@ void MainWindow::setupUi() {
     connect(spinMaxX_, &QSpinBox::valueChanged, this, &MainWindow::onSelectionSpinChanged);
     connect(spinMaxZ_, &QSpinBox::valueChanged, this, &MainWindow::onSelectionSpinChanged);
 
-    selForm->addRow("最小 X:", spinMinX_);
-    selForm->addRow("最小 Z:", spinMinZ_);
-    selForm->addRow("最大 X:", spinMaxX_);
-    selForm->addRow("最大 Z:", spinMaxZ_);
-    auto* btnFullSel = new QPushButton("全选当前地图", selGroup);
-    connect(btnFullSel, &QPushButton::clicked, this, &MainWindow::onSelectFullMap);
-    selForm->addRow(btnFullSel);
-    sideLayout->addWidget(selGroup);
+    lblMinX_ = new QLabel(selGroup_);
+    lblMinZ_ = new QLabel(selGroup_);
+    lblMaxX_ = new QLabel(selGroup_);
+    lblMaxZ_ = new QLabel(selGroup_);
+    selForm->addRow(lblMinX_, spinMinX_);
+    selForm->addRow(lblMinZ_, spinMinZ_);
+    selForm->addRow(lblMaxX_, spinMaxX_);
+    selForm->addRow(lblMaxZ_, spinMaxZ_);
+    btnFullSel_ = new QPushButton(selGroup_);
+    connect(btnFullSel_, &QPushButton::clicked, this, &MainWindow::onSelectFullMap);
+    selForm->addRow(btnFullSel_);
+    sideLayout->addWidget(selGroup_);
 
     // PNG 导出设置
-    auto* expGroup = new QGroupBox("PNG 导出设置", sideWidget);
-    auto* expForm = new QFormLayout(expGroup);
+    expGroup_ = new QGroupBox(sideWidget);
+    auto* expForm = new QFormLayout(expGroup_);
 
-    exportModeCombo_ = new QComboBox(expGroup);
-    exportModeCombo_->addItem("单张完整 PNG", "single");
-    exportModeCombo_->addItem("多张分块 PNG (超大地图)", "tiled");
+    lblMode_ = new QLabel(expGroup_);
+    exportModeCombo_ = new QComboBox(expGroup_);
+    exportModeCombo_->addItem("", "single");
+    exportModeCombo_->addItem("", "tiled");
 
-    exportScaleCombo_ = new QComboBox(expGroup);
-    exportScaleCombo_->addItem("1x (1 方块 = 1 像素)", 1);
-    exportScaleCombo_->addItem("4x (4x4 像素/方块)", 4);
-    exportScaleCombo_->addItem("8x (8x8 像素/方块)", 8);
-    exportScaleCombo_->addItem("16x (1:1 原版方块贴图)", 16);
+    lblScale_ = new QLabel(expGroup_);
+    exportScaleCombo_ = new QComboBox(expGroup_);
+    exportScaleCombo_->addItem("", 1);
+    exportScaleCombo_->addItem("", 4);
+    exportScaleCombo_->addItem("", 8);
+    exportScaleCombo_->addItem("", 16);
 
-    tileSizeCombo_ = new QComboBox(expGroup);
+    lblTileSize_ = new QLabel(expGroup_);
+    tileSizeCombo_ = new QComboBox(expGroup_);
     tileSizeCombo_->addItem("1024 x 1024", 1024);
     tileSizeCombo_->addItem("2048 x 2048", 2048);
     tileSizeCombo_->addItem("4096 x 4096", 4096);
     tileSizeCombo_->setCurrentIndex(1);
 
-    chkPreview_ = new QCheckBox("分块模式同时生成 preview.png", expGroup);
+    chkPreview_ = new QCheckBox(expGroup_);
     chkPreview_->setChecked(true);
-    chkAutoStitch_ = new QCheckBox("分块导出后自动流式拼接为整图", expGroup);
+    chkAutoStitch_ = new QCheckBox(expGroup_);
     chkAutoStitch_->setChecked(false);
 
-    btnExport_ = new QPushButton("导出 PNG...", expGroup);
-    btnStitch_ = new QPushButton("拼接已有分块...", expGroup);
-    btnCancel_ = new QPushButton("取消操作", expGroup);
+    btnExport_ = new QPushButton(expGroup_);
+    btnStitch_ = new QPushButton(expGroup_);
+    btnCancel_ = new QPushButton(expGroup_);
     btnCancel_->setEnabled(false);
     connect(btnExport_, &QPushButton::clicked, this, &MainWindow::onExportClicked);
     connect(btnStitch_, &QPushButton::clicked, this, &MainWindow::onStitchClicked);
     connect(btnCancel_, &QPushButton::clicked, this, &MainWindow::onCancelExport);
 
-    progressBar_ = new QProgressBar(expGroup);
+    progressBar_ = new QProgressBar(expGroup_);
     progressBar_->setRange(0, 100);
     progressBar_->setValue(0);
 
-    expForm->addRow("导出模式:", exportModeCombo_);
-    expForm->addRow("绘制精度:", exportScaleCombo_);
-    expForm->addRow("分块尺寸:", tileSizeCombo_);
+    expForm->addRow(lblMode_, exportModeCombo_);
+    expForm->addRow(lblScale_, exportScaleCombo_);
+    expForm->addRow(lblTileSize_, tileSizeCombo_);
     expForm->addRow(chkPreview_);
     expForm->addRow(chkAutoStitch_);
 
@@ -165,24 +186,29 @@ void MainWindow::setupUi() {
     btnRow->addWidget(btnCancel_);
     expForm->addRow(btnRow);
     expForm->addRow(progressBar_);
-    sideLayout->addWidget(expGroup);
+    sideLayout->addWidget(expGroup_);
 
     // 日志面板
-    auto* logGroup = new QGroupBox("运行与错误日志", sideWidget);
-    auto* logLay = new QVBoxLayout(logGroup);
-    logEdit_ = new QPlainTextEdit(logGroup);
+    logGroup_ = new QGroupBox(sideWidget);
+    auto* logLay = new QVBoxLayout(logGroup_);
+    logEdit_ = new QPlainTextEdit(logGroup_);
     logEdit_->setReadOnly(true);
     logEdit_->setMaximumBlockCount(500);
     logLay->addWidget(logEdit_);
-    sideLayout->addWidget(logGroup, 1);
+    sideLayout->addWidget(logGroup_, 1);
 
     // 地图画布
     canvas_ = new MapCanvasWidget(&cache_, this);
-    connect(btnReset, &QPushButton::clicked, canvas_, &MapCanvasWidget::resetView);
+    connect(btnReset_, &QPushButton::clicked, canvas_, &MapCanvasWidget::resetView);
     connect(canvas_, &MapCanvasWidget::logMessage, this, &MainWindow::appendLog);
     connect(canvas_, &MapCanvasWidget::cursorMoved, this, [this](int32_t bx, int32_t bz, int32_t rx, int32_t rz, double zoom) {
-        lblCursor_->setText(QString("方块坐标: %1, %2  |  区域: %3, %4  |  缩放: %5%")
-                                .arg(bx).arg(bz).arg(rx).arg(rz).arg(static_cast<int>(zoom * 100.0)));
+        if (isEnglish_) {
+            lblCursor_->setText(QString("Block: %1, %2  |  Region: %3, %4  |  Zoom: %5%")
+                                    .arg(bx).arg(bz).arg(rx).arg(rz).arg(static_cast<int>(zoom * 100.0)));
+        } else {
+            lblCursor_->setText(QString("方块坐标: %1, %2  |  区域: %3, %4  |  缩放: %5%")
+                                    .arg(bx).arg(bz).arg(rx).arg(rz).arg(static_cast<int>(zoom * 100.0)));
+        }
     });
     connect(canvas_, &MapCanvasWidget::selectionChanged, this, [this](const ExportBounds& b) {
         spinMinX_->blockSignals(true);
@@ -204,24 +230,87 @@ void MainWindow::setupUi() {
     splitter->setStretchFactor(0, 0);
     splitter->setStretchFactor(1, 1);
 
-    lblCursor_ = new QLabel("就绪", this);
+    lblCursor_ = new QLabel(this);
     statusBar()->addPermanentWidget(lblCursor_, 1);
+}
+
+void MainWindow::retranslateUi() {
+    setWindowTitle(trText("Xaero 离线地图浏览器", "XaeromapViewer"));
+    btnOpen_->setText(trText("打开地图目录...", "Open Map Folder..."));
+    lblWorld_->setText(trText(" 服务器/世界: ", " World: "));
+    lblLayer_->setText(trText(" 维度/图层: ", " Dimension / Layer: "));
+    chkHeight_->setText(trText("高度阴影", "Height Shading"));
+    chkLight_->setText(trText("光照效果", "Lighting"));
+    chkOverlay_->setText(trText("水体覆盖层", "Overlays"));
+    btnReset_->setText(trText("重置视角", "Reset View"));
+    lblLang_->setText(trText(" 语言: ", " Language: "));
+
+    statsGroup_->setTitle(trText("地图统计信息", "Map Statistics"));
+    selGroup_->setTitle(trText("导出区域 (按住 Shift+左键框选)", "Selection Bounds (Shift+Drag on map)"));
+    lblMinX_->setText(trText("最小 X:", "Min X:"));
+    lblMinZ_->setText(trText("最小 Z:", "Min Z:"));
+    lblMaxX_->setText(trText("最大 X:", "Max X:"));
+    lblMaxZ_->setText(trText("最大 Z:", "Max Z:"));
+    btnFullSel_->setText(trText("全选当前地图", "Select Full Map"));
+
+    expGroup_->setTitle(trText("PNG 导出设置", "PNG Export"));
+    lblMode_->setText(trText("导出模式:", "Mode:"));
+    lblScale_->setText(trText("绘制精度:", "Scale:"));
+    lblTileSize_->setText(trText("分块尺寸:", "Tile Size:"));
+
+    exportModeCombo_->setItemText(0, trText("单张完整 PNG", "Single Full-Res PNG"));
+    exportModeCombo_->setItemText(1, trText("多张分块 PNG (超大地图)", "Tiled PNGs (Large Maps)"));
+
+    exportScaleCombo_->setItemText(0, trText("1x (1 方块 = 1 像素)", "1x (1 px / block)"));
+    exportScaleCombo_->setItemText(1, trText("4x (4x4 像素/方块)", "4x (4x4 px / block)"));
+    exportScaleCombo_->setItemText(2, trText("8x (8x8 像素/方块)", "8x (8x8 px / block)"));
+    exportScaleCombo_->setItemText(3, trText("16x (1:1 原版方块贴图)", "16x (1:1 Block Textures)"));
+
+    chkPreview_->setText(trText("分块模式同时生成 preview.png", "Generate preview.png (Tiled)"));
+    chkAutoStitch_->setText(trText("分块导出后自动流式拼接为整图", "Auto-stitch tiled PNGs after export"));
+    btnExport_->setText(trText("导出 PNG...", "Export PNG..."));
+    btnStitch_->setText(trText("拼接已有分块...", "Stitch Tiles..."));
+    btnCancel_->setText(trText("取消操作", "Cancel"));
+
+    logGroup_->setTitle(trText("运行与错误日志", "Log"));
+    if (lblCursor_->text().isEmpty() || lblCursor_->text() == "就绪" || lblCursor_->text() == "Ready") {
+        lblCursor_->setText(trText("就绪", "Ready"));
+    }
+
+    canvas_->setEnglish(isEnglish_);
+    updateStats(activeLayer_);
+    if (serverCombo_->count() > 0) {
+        const int curIdx = layerCombo_->currentIndex();
+        populateLayersForServer(serverCombo_->currentText());
+        if (curIdx >= 0 && curIdx < layerCombo_->count()) {
+            layerCombo_->blockSignals(true);
+            layerCombo_->setCurrentIndex(curIdx);
+            layerCombo_->blockSignals(false);
+        }
+    }
+}
+
+void MainWindow::onLanguageChanged(int idx) {
+    if (idx < 0 || idx >= langCombo_->count()) return;
+    isEnglish_ = langCombo_->itemData(idx).toBool();
+    retranslateUi();
 }
 
 void MainWindow::openDirectory(const std::filesystem::path& dir) {
     auto res = scanXaeroDirectory(dir);
     if (!res.ok) {
-        appendLog(QString::fromStdString("扫描失败: " + res.error));
-        QMessageBox::warning(this, "扫描失败", QString::fromStdString(res.error));
+        appendLog(trText("扫描失败: ", "Scan failed: ") + QString::fromStdString(res.error));
+        QMessageBox::warning(this, trText("扫描失败", "Scan Failed"), QString::fromStdString(res.error));
         return;
     }
 
     for (const auto& w : res.warnings) {
-        appendLog(QString::fromStdString("警告: " + w));
+        appendLog(trText("警告: ", "Warning: ") + QString::fromStdString(w));
     }
 
     allLayers_ = std::move(res.layers);
-    appendLog(QString("已扫描 %1：发现 %2 个地图图层。")
+    appendLog((isEnglish_ ? QString("Scanned %1: found %2 layer(s).")
+                          : QString("已扫描 %1：发现 %2 个地图图层。"))
                   .arg(QString::fromStdString(dir.string()))
                   .arg(allLayers_.size()));
     populateServers();
@@ -253,7 +342,7 @@ void MainWindow::populateLayersForServer(const QString& serverName) {
     for (size_t i = 0; i < allLayers_.size(); ++i) {
         if (allLayers_[i].serverName == target) {
             filteredLayerIndices_.push_back(static_cast<int>(i));
-            const QString label = QString("%1 / %2 (%3 个区域)")
+            const QString label = QString(isEnglish_ ? "%1 / %2 (%3 regions)" : "%1 / %2 (%3 个区域)")
                                       .arg(QString::fromStdString(allLayers_[i].dimensionName))
                                       .arg(QString::fromStdString(allLayers_[i].layerName))
                                       .arg(allLayers_[i].regions.size());
@@ -271,7 +360,10 @@ void MainWindow::populateLayersForServer(const QString& serverName) {
 }
 
 void MainWindow::onOpenFolder() {
-    QString dir = QFileDialog::getExistingDirectory(this, "选择 Xaero's World Map 目录");
+    QString dir = QFileDialog::getExistingDirectory(
+        this,
+        trText("选择 Xaero's World Map 目录", "Select Xaero's World Map Folder")
+    );
     if (!dir.isEmpty()) {
         openDirectory(std::filesystem::path(dir.toStdWString()));
     }
@@ -341,13 +433,15 @@ ExportBounds MainWindow::currentSelectionBounds() const {
 
 void MainWindow::updateStats(const MapLayerInfo* layer) {
     if (!layer) {
-        lblStats_->setText("尚未加载地图。");
+        lblStats_->setText(trText("尚未加载地图。", "No map loaded."));
         return;
     }
     const auto b = boundsFromLayer(*layer);
+    const QString fmt = isEnglish_
+        ? QString("Regions: %1\nRegion Range: X [%2..%3], Z [%4..%5]\nWorld Range: X [%6..%7], Z [%8..%9]\nBase Resolution (1x): %10 x %11 px")
+        : QString("区域数量: %1\n区域范围: X [%2..%3], Z [%4..%5]\n方块范围: X [%6..%7], Z [%8..%9]\n原始分辨率 (1x): %10 x %11 像素");
     lblStats_->setText(
-        QString("区域数量: %1\n区域范围: X [%2..%3], Z [%4..%5]\n方块范围: X [%6..%7], Z [%8..%9]\n原始分辨率 (1x): %10 x %11 像素")
-            .arg(layer->regions.size())
+        fmt.arg(layer->regions.size())
             .arg(layer->minRegionX)
             .arg(layer->maxRegionX)
             .arg(layer->minRegionZ)
@@ -367,7 +461,7 @@ void MainWindow::appendLog(const QString& msg) {
 
 void MainWindow::onExportClicked() {
     if (!activeLayer_) {
-        QMessageBox::information(this, "导出", "请先加载地图图层。");
+        QMessageBox::information(this, trText("导出", "Export"), trText("请先加载地图图层。", "Please load a map layer first."));
         return;
     }
 
@@ -382,19 +476,30 @@ void MainWindow::onExportClicked() {
         if (outW > 32768 || outH > 32768) {
             QMessageBox::warning(
                 this,
-                "单张导出尺寸超出安全限制",
-                QString("当前选区在 %1x 倍率下输出分辨率为 %2 x %3 像素，已超过单张 PNG 安全上限（32768 像素）。\n请切换为「多张分块 PNG」模式，或缩小选区范围。")
+                trText("单张导出尺寸超出安全限制", "Area Too Large for Single PNG"),
+                (isEnglish_
+                     ? QString("Selected area (%2 x %3 px at %1x) exceeds the 32768 px single-PNG limit. Please use Tiled PNG mode or smaller bounds.")
+                     : QString("当前选区在 %1x 倍率下输出分辨率为 %2 x %3 像素，已超过单张 PNG 安全上限（32768 像素）。\n请切换为「多张分块 PNG」模式，或缩小选区范围。"))
                     .arg(scale)
                     .arg(outW)
                     .arg(outH)
             );
             return;
         }
-        QString file = QFileDialog::getSaveFileName(this, "保存无损 PNG", "output/map.png", "PNG 图片 (*.png)");
+        QString file = QFileDialog::getSaveFileName(
+            this,
+            trText("保存无损 PNG", "Save Lossless PNG"),
+            "output/map.png",
+            trText("PNG 图片 (*.png)", "PNG Images (*.png)")
+        );
         if (file.isEmpty()) return;
         targetPath = std::filesystem::path(file.toStdWString());
     } else {
-        QString dir = QFileDialog::getExistingDirectory(this, "选择分块 PNG 输出目录", "output");
+        QString dir = QFileDialog::getExistingDirectory(
+            this,
+            trText("选择分块 PNG 输出目录", "Select Output Directory for Tiled PNGs"),
+            "output"
+        );
         if (dir.isEmpty()) return;
         targetPath = std::filesystem::path(dir.toStdWString());
     }
@@ -431,17 +536,19 @@ void MainWindow::onExportClicked() {
         btnCancel_->setEnabled(false);
 
         for (const auto& w : res.warnings) {
-            appendLog(QString::fromStdString("警告: " + w));
+            appendLog(trText("警告: ", "Warning: ") + QString::fromStdString(w));
         }
         if (res.ok) {
             progressBar_->setValue(100);
-            appendLog(QString("导出完成：共写入 %1 个文件，处理 %2 个区域。")
+            appendLog((isEnglish_
+                           ? QString("Export finished: %1 file(s) written, %2 region(s) processed.")
+                           : QString("导出完成：共写入 %1 个文件，处理 %2 个区域。"))
                           .arg(res.tilesWritten)
                           .arg(res.regionsProcessed));
-            QMessageBox::information(this, "导出完成", "PNG 导出已成功完成。");
+            QMessageBox::information(this, trText("导出完成", "Export Complete"), trText("PNG 导出已成功完成。", "PNG export completed successfully."));
         } else {
-            appendLog(QString::fromStdString("导出失败: " + res.error));
-            QMessageBox::warning(this, "导出失败", QString::fromStdString(res.error));
+            appendLog(trText("导出失败: ", "Export failed: ") + QString::fromStdString(res.error));
+            QMessageBox::warning(this, trText("导出失败", "Export Failed"), QString::fromStdString(res.error));
         }
     });
 
@@ -475,23 +582,27 @@ void MainWindow::onExportClicked() {
 
 void MainWindow::onStitchClicked() {
     if (exportWatcher_ && exportWatcher_->isRunning()) {
-        QMessageBox::information(this, "提示", "当前有导出或拼接任务正在运行。");
+        QMessageBox::information(this, trText("提示", "Notice"), trText("当前有导出或拼接任务正在运行。", "An export or stitch task is currently running."));
         return;
     }
 
-    QString dir = QFileDialog::getExistingDirectory(this, "选择包含 tiles_meta.json 的分块目录", "output");
+    QString dir = QFileDialog::getExistingDirectory(
+        this,
+        trText("选择包含 tiles_meta.json 的分块目录", "Select Tiled Directory Containing tiles_meta.json"),
+        "output"
+    );
     if (dir.isEmpty()) return;
     std::filesystem::path tiledDir(dir.toStdWString());
     if (!std::filesystem::exists(tiledDir / "tiles_meta.json")) {
-        QMessageBox::warning(this, "目录无效", "所选目录中未找到 tiles_meta.json。");
+        QMessageBox::warning(this, trText("目录无效", "Invalid Directory"), trText("所选目录中未找到 tiles_meta.json。", "tiles_meta.json was not found in the selected directory."));
         return;
     }
 
     QString outFile = QFileDialog::getSaveFileName(
         this,
-        "保存流式拼接后的整图 PNG",
+        trText("保存流式拼接后的整图 PNG", "Save Stitched Full PNG"),
         QString::fromStdWString((tiledDir / "stitched_full.png").wstring()),
-        "PNG 图片 (*.png)"
+        trText("PNG 图片 (*.png)", "PNG Images (*.png)")
     );
     if (outFile.isEmpty()) return;
     std::filesystem::path outputPng(outFile.toStdWString());
@@ -501,7 +612,7 @@ void MainWindow::onStitchClicked() {
     btnStitch_->setEnabled(false);
     btnCancel_->setEnabled(true);
     progressBar_->setValue(0);
-    appendLog(QString("开始流式拼接：%1 -> %2")
+    appendLog((isEnglish_ ? QString("Stitching %1 -> %2") : QString("开始流式拼接：%1 -> %2"))
                   .arg(QString::fromStdString(tiledDir.string()))
                   .arg(QString::fromStdString(outputPng.string())));
 
@@ -516,17 +627,18 @@ void MainWindow::onStitchClicked() {
         btnCancel_->setEnabled(false);
 
         for (const auto& w : res.warnings) {
-            appendLog(QString::fromStdString("警告: " + w));
+            appendLog(trText("警告: ", "Warning: ") + QString::fromStdString(w));
         }
         if (res.ok) {
             progressBar_->setValue(100);
-            appendLog(QString("拼接完成：已合并 %1 个分块 -> %2")
+            appendLog((isEnglish_ ? QString("Stitch complete: merged %1 tile(s) -> %2")
+                                  : QString("拼接完成：已合并 %1 个分块 -> %2"))
                           .arg(res.tilesWritten)
                           .arg(QString::fromStdString(outputPng.string())));
-            QMessageBox::information(this, "拼接完成", "分块地图已流式拼接完成。");
+            QMessageBox::information(this, trText("拼接完成", "Stitch Complete"), trText("分块地图已流式拼接完成。", "Tiled map stitching completed successfully."));
         } else {
-            appendLog(QString::fromStdString("拼接失败: " + res.error));
-            QMessageBox::warning(this, "拼接失败", QString::fromStdString(res.error));
+            appendLog(trText("拼接失败: ", "Stitch failed: ") + QString::fromStdString(res.error));
+            QMessageBox::warning(this, trText("拼接失败", "Stitch Failed"), QString::fromStdString(res.error));
         }
     });
 
@@ -546,7 +658,7 @@ void MainWindow::onStitchClicked() {
 
 void MainWindow::onCancelExport() {
     cancelExport_.store(true);
-    appendLog("正在取消导出...");
+    appendLog(trText("正在取消操作...", "Cancelling..."));
 }
 
 } // namespace xaero_viewer

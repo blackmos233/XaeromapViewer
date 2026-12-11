@@ -51,6 +51,11 @@ void MapCanvasWidget::setSelectionBounds(const ExportBounds& bounds) {
     update();
 }
 
+void MapCanvasWidget::setEnglish(bool english) {
+    isEnglish_ = english;
+    update();
+}
+
 void MapCanvasWidget::resetView() {
     if (!layer_ || layer_->regions.empty()) {
         centerX_ = 256.0;
@@ -121,7 +126,13 @@ void MapCanvasWidget::paintEvent(QPaintEvent*) {
 
     if (!layer_ || layer_->regions.empty()) {
         p.setPen(QColor(160, 165, 175));
-        p.drawText(rect(), Qt::AlignCenter, "请点击左上角「打开地图目录」选择 Xaero 世界地图文件夹");
+        p.drawText(
+            rect(),
+            Qt::AlignCenter,
+            isEnglish_
+                ? "Click 'Open Map Folder...' to select a Xaero's World Map directory."
+                : "请点击左上角「打开地图目录」选择 Xaero 世界地图文件夹"
+        );
         return;
     }
 

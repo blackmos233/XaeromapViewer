@@ -73,6 +73,9 @@ jobs:
           Copy-Item "build\xaero_cli.exe" "$pkgDir\xaero_cli.exe" -Force
           Copy-Item -Recurse "assets" "$pkgDir\assets" -Force
           Copy-Item "README.md" "$pkgDir\README.md" -Force
+          if (Test-Path "README.zh-CN.md") {
+            Copy-Item "README.zh-CN.md" "$pkgDir\README.zh-CN.md" -Force
+          }
           Copy-Item "LICENSE" "$pkgDir\LICENSE" -Force
           if (Test-Path "LICENSES") {
             Copy-Item -Recurse "LICENSES" "$pkgDir\LICENSES" -Force
