@@ -67,6 +67,7 @@ private:
     QCheckBox* chkHeight_ = nullptr;
     QCheckBox* chkLight_ = nullptr;
     QCheckBox* chkOverlay_ = nullptr;
+    QCheckBox* chkShowCaves_ = nullptr;
     QPushButton* btnReset_ = nullptr;
     QLabel* lblLang_ = nullptr;
     QComboBox* langCombo_ = nullptr;

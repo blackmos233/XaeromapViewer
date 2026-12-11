@@ -86,12 +86,20 @@ void MainWindow::setupUi() {
     chkLight_->setChecked(true);
     chkOverlay_ = new QCheckBox(this);
     chkOverlay_->setChecked(true);
+    chkShowCaves_ = new QCheckBox(this);
+    chkShowCaves_->setChecked(false);
     connect(chkHeight_, &QCheckBox::toggled, this, &MainWindow::onRenderOptionsChanged);
     connect(chkLight_, &QCheckBox::toggled, this, &MainWindow::onRenderOptionsChanged);
     connect(chkOverlay_, &QCheckBox::toggled, this, &MainWindow::onRenderOptionsChanged);
+    connect(chkShowCaves_, &QCheckBox::toggled, this, [this]() {
+        if (serverCombo_->count() > 0) {
+            populateLayersForServer(serverCombo_->currentText());
+        }
+    });
     renderToolbar->addWidget(chkHeight_);
     renderToolbar->addWidget(chkLight_);
     renderToolbar->addWidget(chkOverlay_);
+    renderToolbar->addWidget(chkShowCaves_);
 
     renderToolbar->addSeparator();
     btnReset_ = new QPushButton(this);
@@ -260,6 +268,7 @@ void MainWindow::retranslateUi() {
     chkHeight_->setText(trText("高度阴影", "Height Shading"));
     chkLight_->setText(trText("光照效果", "Lighting"));
     chkOverlay_->setText(trText("水体覆盖层", "Overlays"));
+    chkShowCaves_->setText(trText("显示洞穴图层", "Show Cave Layers"));
     btnReset_->setText(trText("重置视角", "Reset View"));
     lblLang_->setText(trText(" 语言: ", " Language: "));
 
@@ -317,6 +326,15 @@ void MainWindow::onLanguageChanged(int idx) {
 void MainWindow::openDirectory(const std::filesystem::path& dir) {
     auto res = scanXaeroDirectory(dir);
     if (!res.ok) {
+        if (res.error == "XAERO_ROOT_SELECTED") {
+            const QString msg = trText(
+                "检测到您选择的是 xaero（或 minimap）根目录。\n请重新选择其中的 world-map 子目录（或具体的服务器/维度文件夹）。",
+                "You selected the 'xaero' (or 'minimap') root folder.\nPlease re-select the 'world-map' subfolder (or a specific server/dimension folder)."
+            );
+            appendLog(msg);
+            QMessageBox::warning(this, trText("请重新选择目录", "Please Re-select Folder"), msg);
+            return;
+        }
         appendLog(trText("扫描失败: ", "Scan failed: ") + QString::fromStdString(res.error));
         QMessageBox::warning(this, trText("扫描失败", "Scan Failed"), QString::fromStdString(res.error));
         return;
@@ -355,13 +373,21 @@ void MainWindow::populateLayersForServer(const QString& serverName) {
     layerCombo_->clear();
     filteredLayerIndices_.clear();
 
+    const bool showCaves = chkShowCaves_ && chkShowCaves_->isChecked();
     const std::string target = serverName.toStdString();
     int defaultIdx = 0;
     for (size_t i = 0; i < allLayers_.size(); ++i) {
         if (allLayers_[i].serverName == target) {
+            if (!showCaves && allLayers_[i].isCaveLayer) {
+                continue;
+            }
             filteredLayerIndices_.push_back(static_cast<int>(i));
+            QString dimLabel = QString::fromStdString(allLayers_[i].dimensionName);
+            if (dimLabel == "null") {
+                dimLabel = trText("null (主世界)", "null (Overworld)");
+            }
             const QString label = QString(isEnglish_ ? "%1 / %2 (%3 regions)" : "%1 / %2 (%3 个区域)")
-                                      .arg(QString::fromStdString(allLayers_[i].dimensionName))
+                                      .arg(dimLabel)
                                       .arg(QString::fromStdString(allLayers_[i].layerName))
                                       .arg(allLayers_[i].regions.size());
             layerCombo_->addItem(label);
@@ -374,6 +400,8 @@ void MainWindow::populateLayersForServer(const QString& serverName) {
     if (layerCombo_->count() > 0) {
         layerCombo_->setCurrentIndex(defaultIdx);
         onLayerChanged(defaultIdx);
+    } else {
+        onLayerChanged(-1);
     }
 }
 

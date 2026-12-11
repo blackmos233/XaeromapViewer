@@ -128,6 +128,8 @@ void collectLayersRecursive(
         layer.maxRegionX = maxX;
         layer.minRegionZ = minZ;
         layer.maxRegionZ = maxZ;
+        layer.isCaveLayer = (layer.layerName.find("/caves") != std::string::npos ||
+                             layer.layerName.starts_with("caves"));
         layer.regions = std::move(foundRegions);
 
         outLayers.push_back(std::move(layer));
@@ -146,6 +148,13 @@ ScanResult scanXaeroDirectory(const std::filesystem::path& rootPath) {
     std::error_code ec;
     if (!std::filesystem::exists(rootPath, ec) || !std::filesystem::is_directory(rootPath, ec)) {
         res.error = std::format("directory does not exist: {}", rootPath.string());
+        return res;
+    }
+
+    const std::string dirName = rootPath.filename().string();
+    if (dirName == "xaero" || dirName == "minimap" ||
+        (std::filesystem::exists(rootPath / "world-map", ec) && std::filesystem::exists(rootPath / "minimap", ec))) {
+        res.error = "XAERO_ROOT_SELECTED";
         return res;
     }
 

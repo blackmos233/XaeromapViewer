@@ -18,6 +18,7 @@ struct MapLayerInfo {
     std::string serverName;
     std::string dimensionName;
     std::string layerName; // e.g., "mw$default" or "mw$default/caves/..."
+    bool isCaveLayer = false;
     std::filesystem::path layerPath;
     std::vector<RegionFileInfo> regions;
     int32_t minRegionX = 0;
