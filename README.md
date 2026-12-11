@@ -21,7 +21,7 @@ An independent **Offline Minecraft Map Viewer** and **High-Resolution PNG Export
 ## Screenshots
 
 ### Desktop GUI (`XaeromapViewer.exe`)
-![XaeromapViewer GUI](docs/images/GUI.png)
+![XaeromapViewer GUI](docs/images/GUI_ENG.png)
 
 ### Exported Lossless Map Sample
 ![Exported Lossless PNG Map](docs/images/map.png)
