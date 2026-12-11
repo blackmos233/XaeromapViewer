@@ -4,6 +4,7 @@
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QMessageBox>
+#include <QScrollArea>
 #include <QSplitter>
 #include <QStatusBar>
 #include <QToolBar>
@@ -16,7 +17,8 @@
 namespace xaero_viewer {
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
-    resize(1320, 840);
+    setMinimumSize(960, 660);
+    resize(1280, 820);
     setupUi();
     retranslateUi();
 
@@ -37,29 +39,47 @@ QString MainWindow::trText(const char* zh, const char* en) const {
 }
 
 void MainWindow::setupUi() {
-    auto* toolbar = addToolBar("Main");
-    toolbar->setMovable(false);
+    // Row 1 toolbar: Folder, World, Dimension/Layer, Language
+    auto* navToolbar = addToolBar("Navigation");
+    navToolbar->setMovable(false);
 
     btnOpen_ = new QPushButton(this);
     connect(btnOpen_, &QPushButton::clicked, this, &MainWindow::onOpenFolder);
-    toolbar->addWidget(btnOpen_);
+    navToolbar->addWidget(btnOpen_);
 
-    toolbar->addSeparator();
+    navToolbar->addSeparator();
     lblWorld_ = new QLabel(this);
-    toolbar->addWidget(lblWorld_);
+    navToolbar->addWidget(lblWorld_);
     serverCombo_ = new QComboBox(this);
-    serverCombo_->setMinimumWidth(190);
+    serverCombo_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    serverCombo_->setMinimumContentsLength(16);
+    serverCombo_->setMinimumWidth(150);
     connect(serverCombo_, &QComboBox::currentIndexChanged, this, &MainWindow::onServerChanged);
-    toolbar->addWidget(serverCombo_);
+    navToolbar->addWidget(serverCombo_);
 
     lblLayer_ = new QLabel(this);
-    toolbar->addWidget(lblLayer_);
+    navToolbar->addWidget(lblLayer_);
     layerCombo_ = new QComboBox(this);
-    layerCombo_->setMinimumWidth(220);
+    layerCombo_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    layerCombo_->setMinimumContentsLength(20);
+    layerCombo_->setMinimumWidth(180);
     connect(layerCombo_, &QComboBox::currentIndexChanged, this, &MainWindow::onLayerChanged);
-    toolbar->addWidget(layerCombo_);
+    navToolbar->addWidget(layerCombo_);
 
-    toolbar->addSeparator();
+    navToolbar->addSeparator();
+    lblLang_ = new QLabel(this);
+    navToolbar->addWidget(lblLang_);
+    langCombo_ = new QComboBox(this);
+    langCombo_->addItem("简体中文", false);
+    langCombo_->addItem("English", true);
+    connect(langCombo_, &QComboBox::currentIndexChanged, this, &MainWindow::onLanguageChanged);
+    navToolbar->addWidget(langCombo_);
+
+    // Row 2 toolbar: Render options & Reset View
+    addToolBarBreak(Qt::TopToolBarArea);
+    auto* renderToolbar = addToolBar("Render");
+    renderToolbar->setMovable(false);
+
     chkHeight_ = new QCheckBox(this);
     chkHeight_->setChecked(true);
     chkLight_ = new QCheckBox(this);
@@ -69,32 +89,30 @@ void MainWindow::setupUi() {
     connect(chkHeight_, &QCheckBox::toggled, this, &MainWindow::onRenderOptionsChanged);
     connect(chkLight_, &QCheckBox::toggled, this, &MainWindow::onRenderOptionsChanged);
     connect(chkOverlay_, &QCheckBox::toggled, this, &MainWindow::onRenderOptionsChanged);
-    toolbar->addWidget(chkHeight_);
-    toolbar->addWidget(chkLight_);
-    toolbar->addWidget(chkOverlay_);
+    renderToolbar->addWidget(chkHeight_);
+    renderToolbar->addWidget(chkLight_);
+    renderToolbar->addWidget(chkOverlay_);
 
-    toolbar->addSeparator();
+    renderToolbar->addSeparator();
     btnReset_ = new QPushButton(this);
-    toolbar->addWidget(btnReset_);
-
-    toolbar->addSeparator();
-    lblLang_ = new QLabel(this);
-    toolbar->addWidget(lblLang_);
-    langCombo_ = new QComboBox(this);
-    langCombo_->addItem("简体中文", false);
-    langCombo_->addItem("English", true);
-    connect(langCombo_, &QComboBox::currentIndexChanged, this, &MainWindow::onLanguageChanged);
-    toolbar->addWidget(langCombo_);
+    renderToolbar->addWidget(btnReset_);
 
     auto* splitter = new QSplitter(Qt::Horizontal, this);
     setCentralWidget(splitter);
 
-    auto* sideWidget = new QWidget(this);
-    sideWidget->setMinimumWidth(300);
-    sideWidget->setMaximumWidth(370);
+    auto* sideScroll = new QScrollArea(this);
+    sideScroll->setWidgetResizable(true);
+    sideScroll->setFrameShape(QFrame::NoFrame);
+    sideScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    sideScroll->setMinimumWidth(330);
+    sideScroll->setMaximumWidth(400);
+
+    auto* sideWidget = new QWidget(sideScroll);
+    sideWidget->setMinimumWidth(310);
     auto* sideLayout = new QVBoxLayout(sideWidget);
     sideLayout->setContentsMargins(10, 10, 10, 10);
     sideLayout->setSpacing(10);
+    sideScroll->setWidget(sideWidget);
 
     // 地图统计
     statsGroup_ = new QGroupBox(sideWidget);
@@ -183,8 +201,8 @@ void MainWindow::setupUi() {
     auto* btnRow = new QHBoxLayout();
     btnRow->addWidget(btnExport_);
     btnRow->addWidget(btnStitch_);
-    btnRow->addWidget(btnCancel_);
     expForm->addRow(btnRow);
+    expForm->addRow(btnCancel_);
     expForm->addRow(progressBar_);
     sideLayout->addWidget(expGroup_);
 
@@ -225,7 +243,7 @@ void MainWindow::setupUi() {
         spinMaxZ_->blockSignals(false);
     });
 
-    splitter->addWidget(sideWidget);
+    splitter->addWidget(sideScroll);
     splitter->addWidget(canvas_);
     splitter->setStretchFactor(0, 0);
     splitter->setStretchFactor(1, 1);
