@@ -1,5 +1,8 @@
 name: Windows Manual Build
 
+permissions:
+  contents: write
+
 on:
   workflow_dispatch:
     inputs:
