@@ -1,0 +1,122 @@
+name: Windows Manual Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'Publish build to GitHub Release (requires an existing release tag)'
+        required: true
+        type: boolean
+        default: false
+      release_tag:
+        description: 'Target Release Tag (used only when publish_release is true)'
+        required: false
+        type: string
+        default: 'v1.0.0'
+
+jobs:
+  build-windows-x64:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup MSYS2 MinGW64 toolchain & Qt 6
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          cache: true
+          install: >-
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-cmake
+            mingw-w64-x86_64-ninja
+            mingw-w64-x86_64-zlib
+            mingw-w64-x86_64-libpng
+            mingw-w64-x86_64-qt6-base
+
+      - name: Restore CMake build cache
+        uses: actions/cache@v4
+        with:
+          path: build
+          key: windows-mingw64-qt6-${{ hashFiles('CMakeLists.txt', 'src/**', 'include/**', 'tests/**') }}
+          restore-keys: |
+            windows-mingw64-qt6-
+
+      - name: Configure CMake (Release)
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=gcc \
+            -DCMAKE_CXX_COMPILER=g++
+
+      - name: Build Release
+        run: |
+          cmake --build build -j
+
+      - name: Run Unit Tests
+        run: |
+          ctest --test-dir build --output-on-failure
+
+      - name: Collect Runtime Dependencies & Package ZIP
+        shell: pwsh
+        run: |
+          $env:PATH = "D:\a\_temp\msys64\mingw64\bin;C:\msys64\mingw64\bin;" + $env:PATH
+          $pkgDir = "dist\XaeromapViewer"
+          New-Item -ItemType Directory -Force -Path $pkgDir | Out-Null
+
+          Copy-Item "build\XaeromapViewer.exe" "$pkgDir\XaeromapViewer.exe" -Force
+          Copy-Item "build\xaero_cli.exe" "$pkgDir\xaero_cli.exe" -Force
+          Copy-Item -Recurse "assets" "$pkgDir\assets" -Force
+          Copy-Item "README.md" "$pkgDir\README.md" -Force
+          Copy-Item "LICENSE" "$pkgDir\LICENSE" -Force
+          if (Test-Path "LICENSES") {
+            Copy-Item -Recurse "LICENSES" "$pkgDir\LICENSES" -Force
+          }
+
+          windeployqt6 --no-translations --no-opengl-sw --no-system-d3d-compiler "$pkgDir\XaeromapViewer.exe"
+
+          # Collect required MinGW/zlib/libpng runtime DLLs
+          $mingwBin = (Get-Command gcc).Source | Split-Path -Parent
+          $runtimeDlls = @(
+            "libgcc_s_seh-1.dll",
+            "libstdc++-6.dll",
+            "libwinpthread-1.dll",
+            "zlib1.dll",
+            "libpng16-16.dll"
+          )
+          foreach ($dll in $runtimeDlls) {
+            $src = Join-Path $mingwBin $dll
+            if (Test-Path $src) {
+              Copy-Item $src "$pkgDir\$dll" -Force
+            }
+          }
+
+          Compress-Archive -Path $pkgDir -DestinationPath "XaeromapViewer-windows-x64.zip" -Force
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: XaeromapViewer-windows-x64
+          path: XaeromapViewer-windows-x64.zip
+          retention-days: 30
+
+      - name: Upload to Existing GitHub Release (Optional)
+        if: ${{ inputs.publish_release == true }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ inputs.release_tag }}"
+          if ([string]::IsNullOrWhiteSpace($tag)) {
+            throw "release_tag cannot be empty when publish_release is true."
+          }
+          gh release view $tag | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            throw "Release $tag does not exist. Create the release first before uploading assets."
+          }
+          gh release upload $tag "XaeromapViewer-windows-x64.zip" --clobber

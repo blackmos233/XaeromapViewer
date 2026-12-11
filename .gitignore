@@ -1,0 +1,46 @@
+# Build & Cache
+/build/
+/cache/
+/output/
+/logs/
+/sample/
+/xaero/
+
+# Map & temporary files
+*.zip
+*.xaero
+*.xwmc
+*.log
+*.tmp
+*.cache
+
+# Python
+__pycache__/
+*.pyc
+
+# CMake & IDE
+.vs/
+.idea/
+.vscode/
+CMakeFiles/
+CMakeCache.txt
+compile_commands.json
+*.user
+
+# Binaries & build artifacts
+*.obj
+*.o
+*.a
+*.lib
+*.dll
+*.pdb
+*.exe
+
+# Large third-party binary SDKs / venvs / cloned repos
+third_party/qt6/
+third_party/.venv/
+third_party/zlib/
+third_party/libpng/
+third_party/XaerosMapFormat/
+third_party/kotlin-xaero-mapmerger/
+third_party/*.7z
